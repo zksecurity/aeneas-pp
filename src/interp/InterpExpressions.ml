@@ -677,6 +677,13 @@ let eval_two_operands (config : config) (span : Meta.span) (op1 : operand)
   in
   (res, ctx, cc)
 
+let wrap_integer_value (ptr_size : int) (int_ty : integer_type) (i : Z.t) =
+  let lo = scalar_min ptr_size int_ty in
+  let hi = scalar_max ptr_size int_ty in
+  let modulus = Z.succ (Z.sub hi lo) in
+  let wrapped = Z.add lo (Z.erem (Z.sub i lo) modulus) in
+  Result.get_ok (mk_integer_value ptr_size int_ty wrapped)
+
 let eval_unary_op_concrete (config : config) (span : Meta.span) (unop : unop)
     (op : operand) (ctx : eval_ctx) :
     (tvalue, eval_error) result
@@ -714,6 +721,11 @@ let eval_unary_op_concrete (config : config) (span : Meta.span) (unop : unop)
         match mk_integer_value ptr_size (get_ty sv) i with
         | Error _ -> Error EPanic
         | Ok sv -> Ok { v with value = VLiteral (VScalar sv) })
+    | Neg OWrap, VLiteral (VScalar sv) ->
+        let i = Z.neg (get_val sv) in
+        let ptr_size = get_target_ptr_size span ctx.crate in
+        let sv = wrap_integer_value ptr_size (get_ty sv) i in
+        Ok { v with value = VLiteral (VScalar sv) }
     | Cast (CastScalar tgt), VLiteral (VScalar sv)
       when scalar_type_is_integer tgt -> (
         (* Cast between integers *)
@@ -1025,8 +1037,8 @@ let eval_unary_op_symbolic (config : config) (span : Meta.span) (unop : unop)
         | Not, (TScalar TBool as lty) -> lty
         | Not, (TScalar (TInteger (Signed _)) as lty) -> lty
         | Not, (TScalar (TInteger (Unsigned _)) as lty) -> lty
-        | Neg OPanic, (TScalar (TInteger (Signed _)) as lty) -> lty
-        | Neg OPanic, (TScalar (TInteger (Unsigned _)) as lty) -> lty
+        | Neg (OPanic | OWrap), (TScalar (TInteger (Signed _)) as lty) -> lty
+        | Neg (OPanic | OWrap), (TScalar (TInteger (Unsigned _)) as lty) -> lty
         | Cast (CastScalar tgt_ty), _ -> TScalar tgt_ty
         | Cast (CastUnsize (ty1, _, _)), ty0 ->
             (* If the following function succeeds, then it means the cast is well-formed
@@ -1119,23 +1131,23 @@ let eval_binary_op_concrete_compute (span : Meta.span) (binop : binop)
               | _ -> [%craise] span "Unreachable"
             in
             Ok ({ value = VLiteral (VBool b); ty = TScalar TBool } : tvalue)
-        | Div OPanic
-        | Rem OPanic
-        | Add OPanic
-        | Sub OPanic
-        | Mul OPanic
+        | Div (OPanic | OWrap)
+        | Rem (OPanic | OWrap)
+        | Add (OPanic | OWrap)
+        | Sub (OPanic | OWrap)
+        | Mul (OPanic | OWrap)
         | BitXor | BitAnd | BitOr -> (
             (* The two operands must have the same type and the result is an integer *)
             [%sanity_check] span (sv1_int_ty = sv2_int_ty);
             let res : _ result =
               match binop with
-              | Div OPanic ->
+              | Div (OPanic | OWrap) ->
                   if sv2_value = Z.zero then Error ()
                   else
                     let ptr_size = get_target_ptr_size span ctx.crate in
                     mk_integer_value ptr_size sv1_int_ty
                       (Z.div sv1_value sv2_value)
-              | Rem OPanic ->
+              | Rem (OPanic | OWrap) ->
                   (* See [https://github.com/ocaml/Zarith/blob/master/z.mli] *)
                   if sv2_value = Z.zero then Error ()
                   else
@@ -1146,14 +1158,29 @@ let eval_binary_op_concrete_compute (span : Meta.span) (binop : binop)
                   let ptr_size = get_target_ptr_size span ctx.crate in
                   mk_integer_value ptr_size sv1_int_ty
                     (Z.add sv1_value sv2_value)
+              | Add OWrap ->
+                  let ptr_size = get_target_ptr_size span ctx.crate in
+                  Ok
+                    (wrap_integer_value ptr_size sv1_int_ty
+                       (Z.add sv1_value sv2_value))
               | Sub OPanic ->
                   let ptr_size = get_target_ptr_size span ctx.crate in
                   mk_integer_value ptr_size sv1_int_ty
                     (Z.sub sv1_value sv2_value)
+              | Sub OWrap ->
+                  let ptr_size = get_target_ptr_size span ctx.crate in
+                  Ok
+                    (wrap_integer_value ptr_size sv1_int_ty
+                       (Z.sub sv1_value sv2_value))
               | Mul OPanic ->
                   let ptr_size = get_target_ptr_size span ctx.crate in
                   mk_integer_value ptr_size sv1_int_ty
                     (Z.mul sv1_value sv2_value)
+              | Mul OWrap ->
+                  let ptr_size = get_target_ptr_size span ctx.crate in
+                  Ok
+                    (wrap_integer_value ptr_size sv1_int_ty
+                       (Z.mul sv1_value sv2_value))
               | BitXor -> raise Unimplemented
               | BitAnd -> raise Unimplemented
               | BitOr -> raise Unimplemented

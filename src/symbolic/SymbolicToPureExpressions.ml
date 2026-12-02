@@ -1071,7 +1071,7 @@ and translate_function_call_aux (call : S.call) (e : S.expr) (ctx : bs_ctx) :
             in
             let ctx, dest = fresh_var_for_symbolic_value call.dest ctx in
             let dest = mk_tpat_from_fvar dest_mplace dest in
-            (ctx, Unop (Neg int_ty), effect_info, args, [], dest)
+            (ctx, Unop (Neg (overflow, int_ty)), effect_info, args, [], dest)
         | _ -> [%craise] ctx.span "Unreachable")
     | S.Unop (E.Cast kind) -> begin
         let arg_ty =

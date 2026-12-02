@@ -988,7 +988,14 @@ let unop_name (unop : unop) : string =
         end
       | Coq -> if Option.is_none ty then "negb" else "scalar_not"
       | HOL4 -> "~")
-  | Neg (int_ty : integer_type) -> (
+  | Neg (OWrap, (int_ty : integer_type)) -> (
+      match backend () with
+      | Lean ->
+          "Std."
+          ^ StringUtils.capitalize_first_letter (int_name int_ty)
+          ^ ".wrapping_neg"
+      | _ -> int_name int_ty ^ "_wrapping_neg")
+  | Neg ((OPanic | OUB), (int_ty : integer_type)) -> (
       match backend () with
       | Lean -> "-."
       | _ -> int_name int_ty ^ "_neg")
@@ -1044,7 +1051,9 @@ let keywords () =
     :: List.map
          (fun it -> unop_name (Not (Some (Signed it))))
          T.all_signed_int_types
-    @ List.map (fun it -> unop_name (Neg (Signed it))) T.all_signed_int_types
+    @ List.map
+        (fun it -> unop_name (Neg (OPanic, Signed it)))
+        T.all_signed_int_types
   in
   let mk_binops (ty : integer_type) =
     let lit_ty : literal_type =

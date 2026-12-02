@@ -1211,7 +1211,7 @@ and tpat = { pat : pat; ty : ty }
 
 type unop =
   | Not of integer_type option
-  | Neg of integer_type
+  | Neg of overflow_mode * integer_type
   | Cast of cast_kind
   | ArrayToSlice
 

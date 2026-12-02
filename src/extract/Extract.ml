@@ -611,8 +611,8 @@ let extract_binop (span : Meta.span) (ctx : extraction_ctx)
   | (FStar | Lean), (BoolAnd | BoolOr)
   | Lean, BoolXor
   | ( Lean,
-      ( Div (OPanic, _)
-      | Rem (OPanic, _)
+      ( Div ((OPanic | OWrap), _)
+      | Rem ((OPanic | OWrap), _)
       | Add (OPanic, _)
       | Sub (OPanic, _)
       | Mul (OPanic, _)
@@ -627,8 +627,8 @@ let extract_binop (span : Meta.span) (ctx : extraction_ctx)
         | Ne _ -> if backend () = Lean then "!=" else "<>"
         | Ge _ -> ">="
         | Gt _ -> ">"
-        | Div (OPanic, _) -> "/"
-        | Rem (OPanic, _) -> "%"
+        | Div ((OPanic | OWrap), _) -> "/"
+        | Rem ((OPanic | OWrap), _) -> "%"
         | Add (OPanic, _) -> "+"
         | Sub (OPanic, _) -> "-"
         | Mul (OPanic, _) -> "*"
@@ -671,25 +671,44 @@ let extract_binop (span : Meta.span) (ctx : extraction_ctx)
       ( Add (OWrap, _)
       | Sub (OWrap, _)
       | Mul (OWrap, _)
-      | Div (OWrap, _)
       | Shl (OWrap, _, _)
       | Shr (OWrap, _, _) ) ) ->
       let binop =
         match binop with
-        | Add _ -> "add"
-        | Sub _ -> "sub"
-        | Mul _ -> "mul"
-        | Div _ -> "div"
-        | Shl _ -> "shl"
-        | Shr _ -> "shr"
+        | Add (OWrap, ty) ->
+            "Std."
+            ^ StringUtils.capitalize_first_letter (int_name ty)
+            ^ ".wrapping_add"
+        | Sub (OWrap, ty) ->
+            "Std."
+            ^ StringUtils.capitalize_first_letter (int_name ty)
+            ^ ".wrapping_sub"
+        | Mul (OWrap, ty) ->
+            "Std."
+            ^ StringUtils.capitalize_first_letter (int_name ty)
+            ^ ".wrapping_mul"
+        | Shl (OWrap, ty0, Unsigned U32) ->
+            "Std."
+            ^ StringUtils.capitalize_first_letter (int_name ty0)
+            ^ ".wrapping_shl"
+        | Shr (OWrap, ty0, Unsigned U32) ->
+            "Std."
+            ^ StringUtils.capitalize_first_letter (int_name ty0)
+            ^ ".wrapping_shr"
+        | Shl (OWrap, ty0, ty1) ->
+            let scalar_prefix : integer_type -> string = function
+              | Signed _ -> "IScalar"
+              | Unsigned _ -> "UScalar"
+            in
+            "Std." ^ scalar_prefix ty0 ^ ".wrapping_shl_" ^ scalar_prefix ty1
+        | Shr (OWrap, ty0, ty1) ->
+            let scalar_prefix : integer_type -> string = function
+              | Signed _ -> "IScalar"
+              | Unsigned _ -> "UScalar"
+            in
+            "Std." ^ scalar_prefix ty0 ^ ".wrapping_shr_" ^ scalar_prefix ty1
         | _ ->
             [%add_loc] admit_string span "Internal error: please file an issue"
-      in
-      let ty = ty_as_integer span arg0.ty in
-      let binop =
-        "Std."
-        ^ StringUtils.capitalize_first_letter (int_name ty)
-        ^ ".wrapping_" ^ binop
       in
       F.pp_print_string fmt binop;
       F.pp_print_space fmt ();

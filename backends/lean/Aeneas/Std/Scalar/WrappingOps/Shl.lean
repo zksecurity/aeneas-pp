@@ -13,16 +13,28 @@ open Result Error ScalarElab
 Wrapping (modular) shift left. Computes `x << (s % BITS)`, wrapping the shift amount.
 -/
 
-def UScalar.wrapping_shl {ty} (x : UScalar ty) (s : U32) : UScalar ty :=
+@[expose] def UScalar.wrapping_shl {ty} (x : UScalar ty) (s : U32) : UScalar ty :=
   ⟨ x.bv.shiftLeft (s.val % ty.numBits) ⟩
 
-def IScalar.wrapping_shl {ty} (x : IScalar ty) (s : U32) : IScalar ty :=
+@[expose] def IScalar.wrapping_shl {ty} (x : IScalar ty) (s : U32) : IScalar ty :=
   ⟨ x.bv.shiftLeft (s.val % ty.numBits) ⟩
 
-uscalar @[step_pure_def]
+@[expose] def UScalar.wrapping_shl_UScalar {ty tys} (x : UScalar ty) (s : UScalar tys) : UScalar ty :=
+  ⟨ x.bv.shiftLeft (s.bv.toNat % ty.numBits) ⟩
+
+@[expose] def UScalar.wrapping_shl_IScalar {ty tys} (x : UScalar ty) (s : IScalar tys) : UScalar ty :=
+  ⟨ x.bv.shiftLeft (s.bv.toNat % ty.numBits) ⟩
+
+@[expose] def IScalar.wrapping_shl_UScalar {ty tys} (x : IScalar ty) (s : UScalar tys) : IScalar ty :=
+  ⟨ x.bv.shiftLeft (s.bv.toNat % ty.numBits) ⟩
+
+@[expose] def IScalar.wrapping_shl_IScalar {ty tys} (x : IScalar ty) (s : IScalar tys) : IScalar ty :=
+  ⟨ x.bv.shiftLeft (s.bv.toNat % ty.numBits) ⟩
+
+uscalar @[expose, step_pure_def]
 def «%S».wrapping_shl (x : «%S») (s : U32) : «%S» := @UScalar.wrapping_shl UScalarTy.«%S» x s
 
-iscalar @[step_pure_def]
+iscalar @[expose, step_pure_def]
 def «%S».wrapping_shl (x : «%S») (s : U32) : «%S» := @IScalar.wrapping_shl IScalarTy.«%S» x s
 
 /- [core::num::{_}::wrapping_shl] -/
@@ -69,5 +81,21 @@ iscalar @[simp, bvify, grind =, agrind =] theorem «%S».wrapping_shl_bv_eq (x :
 iscalar @[simp, bvify, grind =, agrind =] theorem core.num.«%S».wrapping_shl_bv_eq (x : «%S») (s : U32) :
   (core.num.«%S».wrapping_shl x s).bv = x.bv.shiftLeft (s.val % %BitWidth) := by
   simp [core.num.«%S».wrapping_shl]
+
+@[simp, bvify, grind =, agrind =] theorem UScalar.wrapping_shl_UScalar_bv_eq {ty tys} (x : UScalar ty) (s : UScalar tys) :
+  (wrapping_shl_UScalar x s).bv = x.bv.shiftLeft (s.bv.toNat % ty.numBits) := by
+  simp only [wrapping_shl_UScalar]
+
+@[simp, bvify, grind =, agrind =] theorem UScalar.wrapping_shl_IScalar_bv_eq {ty tys} (x : UScalar ty) (s : IScalar tys) :
+  (wrapping_shl_IScalar x s).bv = x.bv.shiftLeft (s.bv.toNat % ty.numBits) := by
+  simp only [wrapping_shl_IScalar]
+
+@[simp, bvify, grind =, agrind =] theorem IScalar.wrapping_shl_UScalar_bv_eq {ty tys} (x : IScalar ty) (s : UScalar tys) :
+  (wrapping_shl_UScalar x s).bv = x.bv.shiftLeft (s.bv.toNat % ty.numBits) := by
+  simp only [wrapping_shl_UScalar]
+
+@[simp, bvify, grind =, agrind =] theorem IScalar.wrapping_shl_IScalar_bv_eq {ty tys} (x : IScalar ty) (s : IScalar tys) :
+  (wrapping_shl_IScalar x s).bv = x.bv.shiftLeft (s.bv.toNat % ty.numBits) := by
+  simp only [wrapping_shl_IScalar]
 
 end Aeneas.Std
