@@ -58,8 +58,6 @@ let passes :
     (None, "eliminate_box_functions", eliminate_box_functions);
     (* Simplify some traits like [Clone::clone] for type [Box] *)
     (None, "simplify_trait_calls", simplify_trait_calls);
-    (* Remove the duplicated function calls *)
-    (None, "simplify_duplicate_calls", simplify_duplicate_calls);
     (* Merge let bindings which bind an expression then decompose a tuple *)
     ( Some (fun _ -> !Config.merge_let_app_decompose_tuple),
       "merge_let_app_then_decompose_tuple",
